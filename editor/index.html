@@ -229,6 +229,10 @@
                 tile.firstChild.remove();
             }
             if (value === 0) return; // No image
+            if (value === 5) { // Text: the game picks images/text/text_<level>.png, so show a marker
+                tile.textContent = "T";
+                return;
+            }
 
             const img = document.createElement("img");
             // if (value === 5) {
