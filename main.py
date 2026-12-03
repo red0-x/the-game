@@ -1,20 +1,33 @@
 import pygame, pygame.draw
 import asyncio
 import json
+import os
 from math import copysign
 from random import randint, choice
 
+# Assets load by relative path, so run from this file's folder wherever the game is started.
+if "__file__" in globals():
+    os.chdir(os.path.dirname(os.path.abspath(__file__)))
+
 # Initialize Pygame
 pygame.init()
-pygame.mixer.init()
 
 # Screen dimensions
 SCREEN_WIDTH = 800
 SCREEN_HEIGHT = 640
-pygame.mixer.music.load("audio/background.ogg")
-jump_sound = pygame.mixer.Sound("audio/jump.ogg")
-woosh_sound = pygame.mixer.Sound("audio/woosh.ogg")
-pygame.mixer.music.play(loops=-1)
+
+class Silent:
+    def play(self):
+        pass
+
+try:
+    pygame.mixer.init()
+    pygame.mixer.music.load("audio/background.ogg")
+    jump_sound = pygame.mixer.Sound("audio/jump.ogg")
+    woosh_sound = pygame.mixer.Sound("audio/woosh.ogg")
+    pygame.mixer.music.play(loops=-1)
+except pygame.error:  # no audio device: play without sound
+    jump_sound = woosh_sound = Silent()
 # Create the screen
 screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
 pygame.display.set_caption("Why won't you let me leave")
@@ -68,7 +81,7 @@ class Player(pygame.sprite.Sprite):
             for _ in range(int(abs(pixels) // self.hitbox.height)):
                 if not self.move_y(copysign(self.hitbox.height, pixels)):
                     return False
-            return self.move_y(copysign(abs(pixels % self.hitbox.height), pixels))
+            return self.move_y(copysign(abs(pixels) % self.hitbox.height, pixels))
         # moving down
         if pixels > 0:
             old_y = self.hitbox.bottom
@@ -97,10 +110,10 @@ class Player(pygame.sprite.Sprite):
             return True
         # prevent phasing through walls
         if abs(pixels) > self.hitbox.width:
-            for _ in range(int(pixels) // self.hitbox.width):
+            for _ in range(int(abs(pixels) // self.hitbox.width)):
                 if not self.move_x(copysign(self.hitbox.width, pixels)):
                     return False
-            return self.move_x(copysign(abs(pixels % self.hitbox.width), pixels))
+            return self.move_x(copysign(abs(pixels) % self.hitbox.width, pixels))
         # moving down
         if pixels > 0:
             old_x = self.hitbox.right
@@ -135,12 +148,8 @@ class Player(pygame.sprite.Sprite):
         self.y_vel += 1800 * dt
         if abs(self.x_vel) > 1.5:
             self.x_vel += self.x_vel * -5 * dt
-        elif abs(self.x_vel) < 1:
+        else:
             self.x_vel = 0
-        elif 0.51 < self.x_vel < 1:
-            self.x_vel -= 900 * dt
-        elif -1 < self.x_vel < 0.51:
-            self.x_vel += 900 * dt
 
         if keys[pygame.K_LEFT] or keys[pygame.K_a]:
             self.x_vel-= 1800 * dt
@@ -183,10 +192,6 @@ class Player(pygame.sprite.Sprite):
         if (keys[pygame.K_UP] or keys[pygame.K_w]) and self.on_ground:
             self.y_vel = -750
             jump_sound.play()
-        if (keys[pygame.K_p]):
-            global level_num
-            level_num = len(levels) - 1
-            change_level(len(levels) - 1)
 
 # Create a sprite group and add the player
 all_sprites = pygame.sprite.Group()
@@ -326,7 +331,7 @@ async def main():
         if not title_screen:
             all_sprites.update()
 
-        if player.hitbox.y > 900 and not free_falling:
+        if player.hitbox.y > 900 and not free_falling and level_num < len(levels) - 1:
             level_num += 1
             change_level(level_num)
         elif player.hitbox.y < -100 and level_num > 0:
@@ -339,7 +344,6 @@ async def main():
             cred_rect.y -= 75 * dt
             player.y_vel = 0
             player.hitbox.y += 0.1 * dt
-            print(cred_rect)
             if len(current_clouds) < 1:
                 for i in range(5):
                     current_clouds.append(Cloud(randint(100, 560), randint(900, 3000)))
